@@ -783,13 +783,15 @@ GRANT EXECUTE ON FUNCTION public.rpc_admin_resolve_dispute(UUID, BOOLEAN, TEXT) 
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_resolve_report(UUID, TEXT, TEXT, BOOLEAN) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_resolve_report(UUID, TEXT, TEXT, BOOLEAN) TO authenticated;
 
--- 12. rpc_admin_delete_submission (Admin: elimina reseña, borra captura y libera UNIQUE(app_id, tester_id))
+-- 12. rpc_admin_delete_submission (Admin: elimina reseña, limpia ledger/XP/créditos, borra captura y libera UNIQUE)
 CREATE OR REPLACE FUNCTION public.rpc_admin_delete_submission(p_submission_id UUID)
 RETURNS TEXT LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_uid UUID := auth.uid();
   v_sub public.test_submissions%ROWTYPE;
+  v_app_creator_id UUID;
   v_screenshot_path TEXT;
+  v_tester_ledger_delta INTEGER := 0;
   v_approved_count INTEGER;
   v_avg NUMERIC(3,2);
   v_reserved_count INTEGER;
@@ -808,10 +810,32 @@ BEGIN
     RAISE EXCEPTION 'Reseña no encontrada.';
   END IF;
 
+  SELECT creator_id INTO v_app_creator_id
+  FROM public.apps
+  WHERE id = v_sub.app_id;
+
   v_screenshot_path := v_sub.screenshot_path;
+
+  -- Sumar y eliminar movimientos de ledger vinculados a esta prueba antes de borrarla
+  SELECT COALESCE(SUM(delta), 0)::int
+    INTO v_tester_ledger_delta
+    FROM public.credit_ledger
+   WHERE ref_submission_id = p_submission_id
+     AND user_id = v_sub.tester_id;
+
+  DELETE FROM public.credit_ledger
+  WHERE ref_submission_id = p_submission_id;
 
   DELETE FROM public.test_submissions
   WHERE id = p_submission_id;
+
+  -- Si estaba aprobada y liberó escrow al tester, restituir el escrow al creador para el cupo reabierto
+  IF v_sub.status = 'approved' AND NOT v_sub.is_swap_test AND v_sub.reward_locked > 0 AND v_app_creator_id IS NOT NULL THEN
+    UPDATE public.profiles
+       SET credits_in_escrow = credits_in_escrow + v_sub.reward_locked,
+           updated_at = now()
+     WHERE id = v_app_creator_id;
+  END IF;
 
   -- Recalcular métricas y cupos de la campaña para que pueda volver a reservarse
   SELECT
@@ -834,13 +858,22 @@ BEGIN
          updated_at = now()
    WHERE id = v_sub.app_id;
 
-  -- Recalcular contador de pruebas aprobadas del tester
+  -- Recalcular contador, créditos, XP y bono de primera prueba del tester
   SELECT COUNT(*) INTO v_tester_approved
   FROM public.test_submissions
   WHERE tester_id = v_sub.tester_id AND status = 'approved';
 
   UPDATE public.profiles
      SET approved_tests_count = v_tester_approved,
+         credits_balance = GREATEST(credits_balance - v_tester_ledger_delta, 0),
+         xp_points = CASE
+           WHEN v_sub.status = 'approved' THEN GREATEST(xp_points - 30, 0)
+           ELSE xp_points
+         END,
+         welcome_first_test_claimed = CASE
+           WHEN v_tester_approved = 0 THEN FALSE
+           ELSE welcome_first_test_claimed
+         END,
          updated_at = now()
    WHERE id = v_sub.tester_id;
 
@@ -850,7 +883,7 @@ BEGIN
     'submission_deleted',
     'test_submissions',
     p_submission_id,
-    'Reseña eliminada por admin (tester liberado para volver a probar)'
+    'Reseña eliminada por admin (ledger, XP, créditos y cupo revertidos)'
   );
 
   RETURN v_screenshot_path;

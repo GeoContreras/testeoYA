@@ -6,6 +6,7 @@ import {
   Eye,
   MessageSquare,
   ThumbsUp,
+  Trash2,
   Wrench,
   X,
   ZoomIn,
@@ -28,8 +29,18 @@ interface ReviewCardProps {
 }
 
 export const ReviewCard: React.FC<ReviewCardProps> = ({submission, creatorId}) => {
-  const {store, currentUser, toggleHelpful, navigate, lang, tr} = useApp();
+  const {
+    store,
+    currentUser,
+    toggleHelpful,
+    navigate,
+    lang,
+    tr,
+    canAccessAdmin,
+    adminDeleteSubmission,
+  } = useApp();
   const [showComments, setShowComments] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
   const lightboxPresence = usePresence(lightboxOpen, 160);
@@ -244,6 +255,37 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({submission, creatorId}) =
             <span>{tr('Comentarios', 'Comments')}</span>
             <span className="font-mono tabular-nums">{commentCount}</span>
           </button>
+
+          {canAccessAdmin && (
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={async () => {
+                const ok = window.confirm(
+                  tr(
+                    '¿Eliminar esta reseña como admin? Se borrará su captura y el tester podrá volver a probar esta app.',
+                    'Delete this review as admin? Its screenshot will be removed and the tester will be able to test this app again.'
+                  )
+                );
+                if (!ok) return;
+                setDeleting(true);
+                try {
+                  await adminDeleteSubmission(submission.id);
+                } finally {
+                  setDeleting(false);
+                }
+              }}
+              aria-label={tr('Eliminar reseña (Admin)', 'Delete review (Admin)')}
+              title={tr(
+                'Eliminar reseña y liberar prueba única (Admin)',
+                'Delete review and unlock re-test (Admin)'
+              )}
+              className="h-8 px-2.5 inline-flex items-center gap-1.5 text-xs font-medium rounded-lg border border-[var(--status-danger)]/35 text-[var(--status-danger)] hover:bg-[var(--status-danger)]/10 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{tr('Eliminar (Admin)', 'Delete (Admin)')}</span>
+            </button>
+          )}
         </div>
       </div>
 

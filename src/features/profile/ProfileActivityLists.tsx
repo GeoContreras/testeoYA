@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {Camera, Star} from 'lucide-react';
+import {Camera, Star, Trash2} from 'lucide-react';
 import type {AppCampaign, CreditLedgerEntry, TestSubmission} from '../../types';
 import {CATEGORY_EMOJI} from '../../utils/categories';
 import {formatRelativeDate} from '../../utils/timers';
@@ -23,7 +23,8 @@ export const ProfileActivityLists: React.FC<ProfileActivityListsProps> = ({
   ledgerEntries,
   isOwnProfile,
 }) => {
-  const {store, navigate, lang, tr} = useApp();
+  const {store, navigate, lang, tr, canAccessAdmin, adminDeleteSubmission} = useApp();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [tab, setTab] = useState<'apps' | 'reviews' | 'ledger'>('apps');
   const {containerRef, setItemRef, indicator} = useSlidingIndicator<HTMLDivElement>(tab, {
     deps: [lang, publishedApps.length, approvedReviews.length, ledgerEntries.length, isOwnProfile],
@@ -188,12 +189,44 @@ export const ProfileActivityLists: React.FC<ProfileActivityListsProps> = ({
                           >
                             {app?.name ?? 'App'}
                           </button>
-                          <span className="font-mono tabular-nums text-[var(--text-secondary)] inline-flex items-center gap-1 shrink-0">
-                            <Star className="w-3 h-3 text-[var(--accent-primary)]" />
-                            {sub.overallScore?.toFixed(2)} · {sub.helpfulVoterIds.length}{' '}
-                            {tr('útil', 'helpful')} ·{' '}
-                            {formatRelativeDate(sub.resolvedAt ?? sub.createdAt)}
-                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="font-mono tabular-nums text-[var(--text-secondary)] inline-flex items-center gap-1">
+                              <Star className="w-3 h-3 text-[var(--accent-primary)]" />
+                              {sub.overallScore?.toFixed(2)} · {sub.helpfulVoterIds.length}{' '}
+                              {tr('útil', 'helpful')} ·{' '}
+                              {formatRelativeDate(sub.resolvedAt ?? sub.createdAt)}
+                            </span>
+                            {canAccessAdmin && (
+                              <button
+                                type="button"
+                                disabled={deletingId === sub.id}
+                                onClick={async () => {
+                                  const ok = window.confirm(
+                                    tr(
+                                      '¿Eliminar esta reseña como admin? Se borrará su captura y el tester podrá volver a probar esta app.',
+                                      'Delete this review as admin? Its screenshot will be removed and the tester will be able to test this app again.'
+                                    )
+                                  );
+                                  if (!ok) return;
+                                  setDeletingId(sub.id);
+                                  try {
+                                    await adminDeleteSubmission(sub.id);
+                                  } finally {
+                                    setDeletingId(null);
+                                  }
+                                }}
+                                aria-label={tr('Eliminar reseña (Admin)', 'Delete review (Admin)')}
+                                title={tr(
+                                  'Eliminar reseña y liberar prueba única (Admin)',
+                                  'Delete review and unlock re-test (Admin)'
+                                )}
+                                className="h-7 px-2 inline-flex items-center gap-1 rounded-md border border-[var(--status-danger)]/30 text-[11px] font-medium text-[var(--status-danger)] hover:bg-[var(--status-danger)]/10 transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span className="hidden sm:inline">{tr('Eliminar', 'Delete')}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                         <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
                           {sub.firstImpression}

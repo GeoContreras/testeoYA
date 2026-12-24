@@ -3,6 +3,7 @@ import type {AdminAuditLogEntry, Profile, StoreState} from '../types';
 import type {TesteoYAAdapter} from '../services/adapter';
 import {isSupabaseConfigured} from '../lib/supabaseClient';
 import {
+  adminDeleteSupabaseSubmission,
   adminResolveSupabaseDispute,
   adminResolveSupabaseReport,
   adminToggleSupabaseSuspendUser,
@@ -280,11 +281,95 @@ export function useAdminActions({
     [store, setStore, currentUser, canAccessAdmin, tr]
   );
 
+  const adminDeleteSubmission = useCallback(
+    async (submissionId: string): Promise<void> => {
+      if (!currentUser || !canAccessAdmin) return;
+
+      if (isSupabaseConfigured()) {
+        try {
+          await adminDeleteSupabaseSubmission(submissionId);
+          await refreshRemoteWorkspace(currentUser.id, currentUser.email, {
+            forcePublicRefresh: true,
+          });
+          showToast(
+            tr(
+              'Reseña eliminada. El usuario ya puede volver a probar esta app.',
+              'Review deleted. The user can now test this app again.'
+            ),
+            'success'
+          );
+        } catch (err) {
+          showToast((err as Error).message, 'error');
+        }
+        return;
+      }
+
+      const target = store.submissions.find((s) => s.id === submissionId);
+      if (!target) return;
+      const remainingSubs = store.submissions.filter((s) => s.id !== submissionId);
+      const appApproved = remainingSubs.filter(
+        (s) => s.appId === target.appId && s.status === 'approved'
+      );
+      const appReserved = remainingSubs.filter(
+        (s) =>
+          s.appId === target.appId &&
+          (s.status === 'reserved' ||
+            s.status === 'pending_review' ||
+            s.status === 'clarification_requested' ||
+            s.status === 'disputed')
+      );
+      const avg =
+        appApproved.length > 0
+          ? Number(
+              (
+                appApproved.reduce((sum, s) => sum + (s.overallScore ?? 0), 0) / appApproved.length
+              ).toFixed(2)
+            )
+          : 0;
+      const testerApproved = remainingSubs.filter(
+        (s) => s.testerId === target.testerId && s.status === 'approved'
+      ).length;
+
+      setStore({
+        ...store,
+        submissions: remainingSubs,
+        comments: store.comments.filter((c) => c.submissionId !== submissionId),
+        apps: store.apps.map((a) =>
+          a.id === target.appId
+            ? {
+                ...a,
+                approvedReviewsCount: appApproved.length,
+                avgRating: avg,
+                slotsCompleted: appApproved.length,
+                slotsReserved: appReserved.length,
+                status:
+                  a.status === 'closed' && appReserved.length + appApproved.length < a.slotsTotal
+                    ? 'active'
+                    : a.status,
+              }
+            : a
+        ),
+        profiles: store.profiles.map((p) =>
+          p.id === target.testerId ? {...p, approvedTestsCount: testerApproved} : p
+        ),
+      });
+      showToast(
+        tr(
+          'Reseña eliminada. El usuario ya puede volver a probar esta app.',
+          'Review deleted. The user can now test this app again.'
+        ),
+        'success'
+      );
+    },
+    [store, setStore, currentUser, canAccessAdmin, refreshRemoteWorkspace, showToast, tr]
+  );
+
   return {
     canAccessAdmin,
     adminResolveDispute,
     adminResolveReport,
     adminToggleSuspendUser,
+    adminDeleteSubmission,
     adminRunMaintenanceJob,
   };
 }

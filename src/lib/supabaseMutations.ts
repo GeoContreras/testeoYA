@@ -331,3 +331,20 @@ export async function adminToggleSupabaseSuspendUser(userId: string): Promise<bo
   invalidatePublicSnapshotCache();
   return Boolean(data);
 }
+
+export async function adminDeleteSupabaseSubmission(submissionId: string): Promise<void> {
+  const client = requireClient();
+  const {data, error} = await client.rpc('rpc_admin_delete_submission', {
+    p_submission_id: submissionId,
+  });
+  if (error) throw new Error(error.message);
+
+  if (typeof data === 'string' && data.length > 0) {
+    try {
+      await client.storage.from('test-screenshots').remove([data]);
+    } catch {
+      // No interrumpir si la imagen ya no existía en el bucket
+    }
+  }
+  invalidatePublicSnapshotCache();
+}

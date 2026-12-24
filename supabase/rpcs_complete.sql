@@ -783,7 +783,84 @@ GRANT EXECUTE ON FUNCTION public.rpc_admin_resolve_dispute(UUID, BOOLEAN, TEXT) 
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_resolve_report(UUID, TEXT, TEXT, BOOLEAN) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_resolve_report(UUID, TEXT, TEXT, BOOLEAN) TO authenticated;
 
+-- 12. rpc_admin_delete_submission (Admin: elimina reseña, borra captura y libera UNIQUE(app_id, tester_id))
+CREATE OR REPLACE FUNCTION public.rpc_admin_delete_submission(p_submission_id UUID)
+RETURNS TEXT LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_sub public.test_submissions%ROWTYPE;
+  v_screenshot_path TEXT;
+  v_approved_count INTEGER;
+  v_avg NUMERIC(3,2);
+  v_reserved_count INTEGER;
+  v_tester_approved INTEGER;
+BEGIN
+  IF NOT public.is_admin() THEN
+    RAISE EXCEPTION 'Solo administradores';
+  END IF;
+
+  SELECT * INTO v_sub
+  FROM public.test_submissions
+  WHERE id = p_submission_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Reseña no encontrada.';
+  END IF;
+
+  v_screenshot_path := v_sub.screenshot_path;
+
+  DELETE FROM public.test_submissions
+  WHERE id = p_submission_id;
+
+  -- Recalcular métricas y cupos de la campaña para que pueda volver a reservarse
+  SELECT
+    COUNT(*) FILTER (WHERE status = 'approved'),
+    COALESCE(ROUND(AVG(overall_score) FILTER (WHERE status = 'approved'), 2), 0.00),
+    COUNT(*) FILTER (WHERE status IN ('reserved', 'pending_review', 'clarification_requested', 'disputed'))
+  INTO v_approved_count, v_avg, v_reserved_count
+  FROM public.test_submissions
+  WHERE app_id = v_sub.app_id;
+
+  UPDATE public.apps
+     SET approved_reviews_count = v_approved_count,
+         avg_rating = v_avg,
+         slots_completed = v_approved_count,
+         slots_reserved = v_reserved_count,
+         status = CASE
+           WHEN status = 'closed' AND (v_reserved_count + v_approved_count) < slots_total THEN 'active'
+           ELSE status
+         END,
+         updated_at = now()
+   WHERE id = v_sub.app_id;
+
+  -- Recalcular contador de pruebas aprobadas del tester
+  SELECT COUNT(*) INTO v_tester_approved
+  FROM public.test_submissions
+  WHERE tester_id = v_sub.tester_id AND status = 'approved';
+
+  UPDATE public.profiles
+     SET approved_tests_count = v_tester_approved,
+         updated_at = now()
+   WHERE id = v_sub.tester_id;
+
+  INSERT INTO public.admin_audit_logs (actor_id, action, target_table, target_id, summary)
+  VALUES (
+    v_uid,
+    'submission_deleted',
+    'test_submissions',
+    p_submission_id,
+    'Reseña eliminada por admin (tester liberado para volver a probar)'
+  );
+
+  RETURN v_screenshot_path;
+END;
+$$;
+
 REVOKE EXECUTE ON FUNCTION public.rpc_admin_toggle_suspend_user(UUID) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.rpc_admin_toggle_suspend_user(UUID) TO authenticated;
+
+REVOKE EXECUTE ON FUNCTION public.rpc_admin_delete_submission(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rpc_admin_delete_submission(UUID) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';

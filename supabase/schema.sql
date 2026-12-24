@@ -500,14 +500,26 @@ CREATE POLICY "screenshots_delete_admin" ON storage.objects FOR DELETE TO authen
   USING (bucket_id = 'test-screenshots' AND public.is_admin());
 
 DROP POLICY IF EXISTS "screenshots_delete_own_archived" ON storage.objects;
-CREATE POLICY "screenshots_delete_own_archived" ON storage.objects FOR DELETE TO authenticated
+DROP POLICY IF EXISTS "screenshots_delete_archived_by_participant" ON storage.objects;
+CREATE POLICY "screenshots_delete_archived_by_participant" ON storage.objects FOR DELETE TO authenticated
   USING (
     bucket_id = 'test-screenshots'
-    AND (storage.foldername(name))[1] = auth.uid()::text
     AND NOT EXISTS (
       SELECT 1
       FROM public.test_submissions s
       WHERE s.screenshot_path = storage.objects.name
+    )
+    AND (
+      public.is_admin()
+      OR EXISTS (
+        SELECT 1
+        FROM public.test_submissions s
+        JOIN public.apps a ON a.id = s.app_id
+        WHERE s.screenshot_archived = TRUE
+          AND s.screenshot_path IS NULL
+          AND storage.objects.name LIKE (s.tester_id::text || '/' || s.id::text || '-%')
+          AND (a.creator_id = auth.uid() OR s.tester_id = auth.uid())
+      )
     )
   );
 
@@ -603,28 +615,7 @@ BEGIN
          updated_at = now()
    WHERE id = p_submission_id;
 
-  -- Política de almacenamiento: conserva como máximo 1 captura aprobada (la más reciente) por tester.
-  -- Las pruebas pendientes, en aclaración o en disputa conservan su evidencia intacta.
-  SELECT COALESCE(array_agg(screenshot_path), ARRAY[]::TEXT[])
-    INTO v_archived_paths
-    FROM public.test_submissions
-   WHERE tester_id = v_uid
-     AND id <> p_submission_id
-     AND status = 'approved'
-     AND screenshot_path IS NOT NULL;
-
-  IF array_length(v_archived_paths, 1) > 0 THEN
-    UPDATE public.test_submissions
-       SET screenshot_path = NULL,
-           screenshot_archived = TRUE,
-           screenshot_deleted_at = now(),
-           updated_at = now()
-     WHERE tester_id = v_uid
-       AND id <> p_submission_id
-       AND status = 'approved'
-       AND screenshot_path = ANY(v_archived_paths);
-  END IF;
-
+  -- El archivado de capturas anteriores (1 captura por app) se ejecuta al aprobarse en rpc_approve_test_submission.
   SELECT name, creator_id INTO v_app_name, v_creator_id
   FROM public.apps
   WHERE id = v_sub.app_id;

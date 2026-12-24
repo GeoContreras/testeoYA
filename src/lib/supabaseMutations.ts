@@ -41,7 +41,7 @@ export async function submitSupabaseTest(
     input.screenshotDataUrl
   );
 
-  const {data, error} = await client.rpc('rpc_submit_test_review', {
+  const {error} = await client.rpc('rpc_submit_test_review', {
     p_submission_id: submissionId,
     p_score_ux: input.scoreUx,
     p_score_utility: input.scoreUtility,
@@ -53,8 +53,17 @@ export async function submitSupabaseTest(
     p_screenshot_size_bytes: uploaded.sizeBytes,
   });
   if (error) throw new Error(error.message);
+}
 
-  // Limpia del bucket las capturas aprobadas anteriores archivadas por la RPC (máx. 1 captura reciente por tester)
+export async function approveSupabaseTest(submissionId: string): Promise<void> {
+  const client = requireClient();
+  const {data, error} = await client.rpc('rpc_approve_test_submission', {
+    p_submission_id: submissionId,
+    p_is_auto: false,
+  });
+  if (error) throw new Error(error.message);
+
+  // Borra del bucket las capturas aprobadas anteriores de esta misma app (máx. 1 captura por app)
   const archivedPaths = Array.isArray(data)
     ? data.filter((p): p is string => typeof p === 'string' && p.length > 0)
     : [];
@@ -62,18 +71,9 @@ export async function submitSupabaseTest(
     try {
       await client.storage.from('test-screenshots').remove(archivedPaths);
     } catch {
-      // No interrumpir el flujo si el borrado diferido falla por red
+      // No interrumpir la aprobación si falla el borrado diferido por red
     }
   }
-}
-
-export async function approveSupabaseTest(submissionId: string): Promise<void> {
-  const client = requireClient();
-  const {error} = await client.rpc('rpc_approve_test_submission', {
-    p_submission_id: submissionId,
-    p_is_auto: false,
-  });
-  if (error) throw new Error(error.message);
   invalidatePublicSnapshotCache();
 }
 

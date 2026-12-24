@@ -49,11 +49,12 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({slug}) => {
       .filter((s) => s.appId === app.id && s.status === 'approved')
       .sort(
         (a, b) =>
-          b.helpfulVoterIds.length - a.helpfulVoterIds.length ||
-          new Date(b.resolvedAt ?? b.createdAt).getTime() -
-            new Date(a.resolvedAt ?? a.createdAt).getTime()
+          new Date(b.resolvedAt ?? b.submittedAt ?? b.createdAt).getTime() -
+          new Date(a.resolvedAt ?? a.submittedAt ?? a.createdAt).getTime()
       );
   }, [store.submissions, app]);
+
+  const visibleReviews = useMemo(() => approvedReviews.slice(0, 10), [approvedReviews]);
 
   if (!app) {
     return (
@@ -178,11 +179,16 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({slug}) => {
             {tr('Reseñas verificadas', 'Verified reviews')} ({approvedReviews.length})
           </h2>
           <span className="text-xs text-[var(--text-muted)]">
-            {tr('Ordenadas por votos de utilidad', 'Sorted by helpful votes')}
+            {approvedReviews.length > 10
+              ? tr(
+                  `Mostrando las 10 más recientes de ${approvedReviews.length}`,
+                  `Showing the 10 most recent of ${approvedReviews.length}`
+                )
+              : tr('Ordenadas por fecha más reciente', 'Sorted by most recent')}
           </span>
         </div>
 
-        {approvedReviews.length === 0 ? (
+        {visibleReviews.length === 0 ? (
           <div className="bento-surface rounded-2xl p-8 text-center text-sm text-[var(--text-secondary)]">
             {tr(
               'Todavía no hay reseñas aprobadas. ¡Sé la primera persona en probar esta app!',
@@ -191,7 +197,7 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({slug}) => {
           </div>
         ) : (
           <div className="space-y-4">
-            {approvedReviews.map((sub) => (
+            {visibleReviews.map((sub) => (
               <ReviewCard key={sub.id} submission={sub} creatorId={app.creatorId} />
             ))}
           </div>

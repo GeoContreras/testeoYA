@@ -176,15 +176,17 @@ BEGIN
 END;
 $$;
 
--- 4) Aprobación atómica (manual o auto-48h) + bono +10 1ra prueba + 30 XP
+-- 4) Aprobación atómica (manual o auto-48h) + bono +10 1ra prueba + 30 XP + política 1 captura por app
+DROP FUNCTION IF EXISTS public.rpc_approve_test_submission(UUID, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.rpc_approve_test_submission(
   p_submission_id UUID, p_is_auto BOOLEAN DEFAULT FALSE
-) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+) RETURNS TEXT[] LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_sub public.test_submissions%ROWTYPE;
   v_app public.apps%ROWTYPE;
   v_tester public.profiles%ROWTYPE;
   v_bonus INTEGER := 0;
+  v_archived_paths TEXT[] := ARRAY[]::TEXT[];
 BEGIN
   SELECT * INTO v_sub FROM public.test_submissions WHERE id = p_submission_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Prueba no encontrada'; END IF;
@@ -222,6 +224,27 @@ BEGIN
 
   UPDATE public.test_submissions SET status = 'approved', resolved_at = now(), updated_at = now() WHERE id = p_submission_id;
 
+  -- Política de almacenamiento: conserva como máximo 1 captura aprobada (la más reciente) por app.
+  SELECT COALESCE(array_agg(screenshot_path), ARRAY[]::TEXT[])
+    INTO v_archived_paths
+    FROM public.test_submissions
+   WHERE app_id = v_app.id
+     AND id <> p_submission_id
+     AND status = 'approved'
+     AND screenshot_path IS NOT NULL;
+
+  IF array_length(v_archived_paths, 1) > 0 THEN
+    UPDATE public.test_submissions
+       SET screenshot_path = NULL,
+           screenshot_archived = TRUE,
+           screenshot_deleted_at = now(),
+           updated_at = now()
+     WHERE app_id = v_app.id
+       AND id <> p_submission_id
+       AND status = 'approved'
+       AND screenshot_path = ANY(v_archived_paths);
+  END IF;
+
   UPDATE public.apps
      SET slots_reserved = CASE WHEN v_sub.is_swap_test THEN slots_reserved ELSE GREATEST(slots_reserved - 1, 0) END,
          slots_completed = CASE WHEN v_sub.is_swap_test THEN slots_completed ELSE slots_completed + 1 END,
@@ -240,6 +263,8 @@ BEGIN
     INSERT INTO public.credit_ledger (user_id, delta, balance_after, tx_type, ref_submission_id, note)
     VALUES (v_sub.tester_id, v_bonus, v_tester.credits_balance + v_sub.reward_locked + v_bonus, 'welcome_first_test', v_sub.id, 'Bono de bienvenida (+10 cr) y desbloqueo de publicación');
   END IF;
+
+  RETURN v_archived_paths;
 END;
 $$;
 

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>TesteoYA — Autenticación</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #ffffff;
+        color: #111111;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #09090b;
+          color: #fafafa;
+        }
+        p {
+          color: #a1a1aa;
+        }
+      }
+      p {
+        font-size: 14px;
+        color: #52525b;
+        text-align: center;
+        padding: 0 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="status">Completando inicio de sesión con Google…</p>
+    <script>
+      (function () {
+        var search = new URLSearchParams(window.location.search);
+        var hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        var payload = {
+          type: 'SUPABASE_OAUTH_CALLBACK',
+          code: search.get('code') || null,
+          error: search.get('error') || hash.get('error') || null,
+          errorDescription: search.get('error_description') || hash.get('error_description') || null,
+          accessToken: hash.get('access_token') || null,
+          refreshToken: hash.get('refresh_token') || null,
+        };
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage(payload, window.location.origin);
+          window.close();
+          var el = document.getElementById('status');
+          if (el) {
+            el.textContent = payload.error
+              ? 'No se pudo completar el acceso. Puedes cerrar esta ventana.'
+              : 'Acceso verificado. Puedes cerrar esta ventana.';
+          }
+        } else {
+          window.location.replace('/' + window.location.search + window.location.hash);
+        }
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="tyGlow" cx="76%" cy="24%" r="58%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.22"/>
+      <stop offset="65%" stop-color="#0F766E" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0B0C0E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tyCheckGrad" x1="176" y1="334" x2="414" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14B8A6"/>
+      <stop offset="55%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#5EEAD4"/>
+    </linearGradient>
+    <clipPath id="tyWinClip">
+      <rect x="96" y="142" width="280" height="252" rx="34"/>
+    </clipPath>
+  </defs>
+
+  <!-- Obsidian squircle container -->
+  <rect width="512" height="512" rx="116" fill="#0B0C0E"/>
+  <rect width="512" height="512" rx="116" fill="url(#tyGlow)"/>
+  <rect x="10" y="10" width="492" height="492" rx="106" stroke="#FFFFFF" stroke-opacity="0.09" stroke-width="4"/>
+
+  <!-- Subtle glass window interior + header band -->
+  <g clip-path="url(#tyWinClip)">
+    <rect x="96" y="142" width="280" height="252" fill="#FFFFFF" fill-opacity="0.04"/>
+    <path d="M96 142 H346 L310 202 H96 Z" fill="#FFFFFF" fill-opacity="0.11"/>
+    <line x1="96" y1="202" x2="312" y2="202" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5"/>
+  </g>
+
+  <!-- Precision status dots inside title bar -->
+  <circle cx="144" cy="172" r="10" fill="#2DD4BF"/>
+  <circle cx="176" cy="172" r="10" fill="#FFFFFF" fill-opacity="0.45"/>
+  <circle cx="208" cy="172" r="10" fill="#FFFFFF" fill-opacity="0.22"/>
+
+  <!-- Elevated app window frame with intentional top-right breakout gap -->
+  <path
+    d="M332 142 H130 C111.222 142 96 157.222 96 176 V360 C96 378.778 111.222 394 130 394 H342 C360.778 394 376 378.778 376 360 V242"
+    stroke="#F4F4F5"
+    stroke-width="24"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Two-facet geometric verified checkmark breaking out of the frame -->
+  <path
+    d="M178 276 L236 334 L410 134"
+    stroke="url(#tyCheckGrad)"
+    stroke-width="36"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Subtle darker geometric fold on the descending arm for craft depth -->
+  <path
+    d="M178 276 L236 334"
+    stroke="#0F766E"
+    stroke-opacity="0.42"
+    stroke-width="36"
+    stroke-linecap="round"
+  />
+</svg>

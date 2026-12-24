@@ -35,7 +35,11 @@ export const AppDetailPage: React.FC<AppDetailPageProps> = ({slug}) => {
   const existingSubmission = useMemo(() => {
     if (!app || !currentUser) return undefined;
     return store.submissions.find(
-      (s) => s.appId === app.id && s.testerId === currentUser.id && s.status !== 'expired'
+      (s) =>
+        s.appId === app.id &&
+        s.testerId === currentUser.id &&
+        s.status !== 'expired' &&
+        s.status !== 'rejected'
     );
   }, [store.submissions, app, currentUser]);
 

@@ -158,7 +158,6 @@ CREATE TABLE IF NOT EXISTS public.test_submissions (
   helpful_count INTEGER NOT NULL DEFAULT 0 CHECK (helpful_count >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT uq_one_lifetime_test_per_app UNIQUE (app_id, tester_id),
   CONSTRAINT chk_submission_content_when_sent CHECK (
     status = 'reserved' OR (
       score_ux IS NOT NULL AND score_utility IS NOT NULL AND score_stability IS NOT NULL AND
@@ -169,6 +168,11 @@ CREATE TABLE IF NOT EXISTS public.test_submissions (
     )
   )
 );
+
+-- Índice único parcial: 1 prueba activa/aprobada por app y tester (permite reintentar si fue rechazada)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_one_lifetime_test_per_app
+  ON public.test_submissions (app_id, tester_id)
+  WHERE status <> 'rejected';
 
 -- 5. VOTOS "ÚTIL", COMENTARIOS EN HILO, LEDGER Y COFRES SEMANALES
 CREATE TABLE IF NOT EXISTS public.review_helpful_votes (

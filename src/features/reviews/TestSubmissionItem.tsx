@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {ArrowLeftRight, Clock} from 'lucide-react';
+import {ArrowLeftRight, Clock, RotateCcw} from 'lucide-react';
 import type {AppCampaign, TestStatus, TestSubmission} from '../../types';
 import {formatCountdownMs, formatRelativeDate} from '../../utils/timers';
 import {hasSavedReviewDraft} from '../../utils/reviewDrafts';
@@ -33,13 +33,33 @@ export const TestSubmissionItem: React.FC<TestSubmissionItemProps> = ({
   swapPartnerHandle,
   swapPartnerStatusLabel,
 }) => {
-  const {navigate, answerClarification, lang, tr} = useApp();
+  const {store, currentUser, navigate, answerClarification, reserveSlot, showToast, lang, tr} =
+    useApp();
   const [replyText, setReplyText] = useState('');
   const [replyShot, setReplyShot] = useState<CompressedImageResult | null>(null);
   const [replyErr, setReplyErr] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [hasDraft, setHasDraft] = useState(() =>
     submission.status === 'reserved' ? hasSavedReviewDraft(submission.id) : false
   );
+
+  const hasActiveRetry =
+    submission.status === 'rejected' &&
+    Boolean(
+      currentUser &&
+        store.submissions.some(
+          (s) =>
+            s.appId === app.id &&
+            s.testerId === currentUser.id &&
+            s.status !== 'expired' &&
+            s.status !== 'rejected'
+        )
+    );
+  const canRetryRejected =
+    submission.status === 'rejected' &&
+    !hasActiveRetry &&
+    app.status === 'active' &&
+    app.slotsTotal - app.slotsReserved - app.slotsCompleted > 0;
 
   const toneClass = STATUS_TONE[submission.status];
   const timerIso =
@@ -181,14 +201,47 @@ export const TestSubmissionItem: React.FC<TestSubmissionItemProps> = ({
       {submission.status !== 'reserved' &&
         submission.status !== 'clarification_requested' &&
         submission.overallScore !== null && (
-          <p className="text-xs text-[var(--text-secondary)] pt-3 border-t border-[var(--border-hairline)] font-mono tabular-nums">
-            {tr('Valoración enviada:', 'Submitted score:')} {submission.overallScore.toFixed(2)}/5 (UX{' '}
-            {submission.scoreUx} · {tr('Util', 'Val')} {submission.scoreUtility} ·{' '}
-            {tr('Est', 'Stab')} {submission.scoreStability})
-            {submission.disputeReason
-              ? ` · ${tr('Disputa', 'Dispute')}: ${submission.disputeReason}`
-              : ''}
-          </p>
+          <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-[var(--text-secondary)] font-mono tabular-nums">
+              {tr('Valoración enviada:', 'Submitted score:')} {submission.overallScore.toFixed(2)}/5 (UX{' '}
+              {submission.scoreUx} · {tr('Util', 'Val')} {submission.scoreUtility} ·{' '}
+              {tr('Est', 'Stab')} {submission.scoreStability})
+              {submission.disputeReason
+                ? ` · ${tr('Disputa', 'Dispute')}: ${submission.disputeReason}`
+                : ''}
+            </p>
+            {canRetryRejected && (
+              <button
+                type="button"
+                disabled={retrying}
+                onClick={async () => {
+                  setRetrying(true);
+                  try {
+                    await reserveSlot(app.id);
+                    showToast(
+                      tr(
+                        'Cupo reservado nuevamente. Tienes 60 min para enviar tu prueba.',
+                        'Slot reserved again. You have 60 min to submit your test.'
+                      ),
+                      'success'
+                    );
+                  } catch (err) {
+                    showToast((err as Error).message, 'error');
+                  } finally {
+                    setRetrying(false);
+                  }
+                }}
+                className="h-8 px-3 inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg btn-primary cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>
+                  {retrying
+                    ? tr('Reservando...', 'Reserving...')
+                    : tr('Intentar de nuevo', 'Try again')}
+                </span>
+              </button>
+            )}
+          </div>
         )}
     </article>
   );

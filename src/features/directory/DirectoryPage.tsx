@@ -25,7 +25,12 @@ export const DirectoryPage: React.FC = () => {
     const map = new Map<string, (typeof store.submissions)[number]>();
     if (!currentUser) return map;
     for (const s of store.submissions) {
-      if (s.testerId === currentUser.id && s.status !== 'expired' && !map.has(s.appId)) {
+      if (
+        s.testerId === currentUser.id &&
+        s.status !== 'expired' &&
+        s.status !== 'rejected' &&
+        !map.has(s.appId)
+      ) {
         map.set(s.appId, s);
       }
     }

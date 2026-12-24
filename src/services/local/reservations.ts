@@ -11,7 +11,11 @@ export function hasLifetimeTestedApp(
   testerId: string
 ): boolean {
   return state.submissions.some(
-    (s) => s.appId === appId && s.testerId === testerId && s.status !== 'expired'
+    (s) =>
+      s.appId === appId &&
+      s.testerId === testerId &&
+      s.status !== 'expired' &&
+      s.status !== 'rejected'
   );
 }
 

@@ -41,20 +41,20 @@ export function reserveSlotAtomic(
   const freeSlots = app.slotsTotal - app.slotsReserved - app.slotsCompleted;
   if (freeSlots <= 0) throw new Error('No quedan cupos libres en este momento.');
 
-  // Anti-granja: límite de pruebas mutuas entre los mismos 2 usuarios en 7 días
+  // Anti-granja: bloquea cruces mutuos (A prueba a B y B prueba a A) en 7 días sin Swap,
+  // pero permite probar varias apps distintas de un mismo creador.
   const sevenDaysAgo = Date.now() - 7 * DAY_MS;
   const recentMutual = state.submissions.some((s) => {
     if (s.status === 'expired' || s.status === 'rejected' || s.isSwapTest) return false;
     if (new Date(s.createdAt).getTime() < sevenDaysAgo) return false;
     const targetApp = state.apps.find((a) => a.id === s.appId);
     if (!targetApp) return false;
-    return (
-      (s.testerId === app.creatorId && targetApp.creatorId === testerId) ||
-      (s.testerId === testerId && targetApp.creatorId === app.creatorId)
-    );
+    return s.testerId === app.creatorId && targetApp.creatorId === testerId;
   });
   if (recentMutual) {
-    throw new Error('Regla anti-abuso: ya existe una prueba reciente con este creador en los últimos 7 días.');
+    throw new Error(
+      'Regla anti-abuso: este creador ya probó una app tuya en los últimos 7 días. Usa un Swap 1 a 1 para intercambiar pruebas.'
+    );
   }
 
   const now = Date.now();

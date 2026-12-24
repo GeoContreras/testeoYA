@@ -162,9 +162,9 @@ BEGIN
     SELECT 1 FROM public.test_submissions ts JOIN public.apps a ON a.id = ts.app_id
     WHERE ts.created_at >= now() - interval '7 days'
       AND ts.status <> 'rejected' AND ts.is_swap_test = FALSE
-      AND ((ts.tester_id = v_app.creator_id AND a.creator_id = v_uid) OR (ts.tester_id = v_uid AND a.creator_id = v_app.creator_id))
+      AND ts.tester_id = v_app.creator_id AND a.creator_id = v_uid
   ) THEN
-    RAISE EXCEPTION 'Límite anti-abuso: ya existe una prueba reciente con este creador en los últimos 7 días';
+    RAISE EXCEPTION 'Límite anti-abuso: este creador ya probó una app tuya en los últimos 7 días. Usa un Swap 1 a 1 para intercambiar pruebas.';
   END IF;
 
   UPDATE public.apps SET slots_reserved = slots_reserved + 1, updated_at = now() WHERE id = p_app_id;

@@ -41,7 +41,7 @@ export async function submitSupabaseTest(
     input.screenshotDataUrl
   );
 
-  const {error} = await client.rpc('rpc_submit_test_review', {
+  const {data, error} = await client.rpc('rpc_submit_test_review', {
     p_submission_id: submissionId,
     p_score_ux: input.scoreUx,
     p_score_utility: input.scoreUtility,
@@ -53,6 +53,18 @@ export async function submitSupabaseTest(
     p_screenshot_size_bytes: uploaded.sizeBytes,
   });
   if (error) throw new Error(error.message);
+
+  // Limpia del bucket las capturas aprobadas anteriores archivadas por la RPC (máx. 1 captura reciente por tester)
+  const archivedPaths = Array.isArray(data)
+    ? data.filter((p): p is string => typeof p === 'string' && p.length > 0)
+    : [];
+  if (archivedPaths.length > 0) {
+    try {
+      await client.storage.from('test-screenshots').remove(archivedPaths);
+    } catch {
+      // No interrumpir el flujo si el borrado diferido falla por red
+    }
+  }
 }
 
 export async function approveSupabaseTest(submissionId: string): Promise<void> {

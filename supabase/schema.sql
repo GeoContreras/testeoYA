@@ -495,7 +495,20 @@ DROP POLICY IF EXISTS "screenshots_delete_admin" ON storage.objects;
 CREATE POLICY "screenshots_delete_admin" ON storage.objects FOR DELETE TO authenticated
   USING (bucket_id = 'test-screenshots' AND public.is_admin());
 
+DROP POLICY IF EXISTS "screenshots_delete_own_archived" ON storage.objects;
+CREATE POLICY "screenshots_delete_own_archived" ON storage.objects FOR DELETE TO authenticated
+  USING (
+    bucket_id = 'test-screenshots'
+    AND (storage.foldername(name))[1] = auth.uid()::text
+    AND NOT EXISTS (
+      SELECT 1
+      FROM public.test_submissions s
+      WHERE s.screenshot_path = storage.objects.name
+    )
+  );
+
 -- 10. FUNCIONES RPC ATÓMICAS (Escrow, Doble Candado, Cofres, Swaps 1 a 1, Cuotas 2/2)
+DROP FUNCTION IF EXISTS public.rpc_submit_test_review(UUID, INTEGER, INTEGER, INTEGER, TEXT, TEXT, TEXT, TEXT, INTEGER);
 CREATE OR REPLACE FUNCTION public.rpc_submit_test_review(
   p_submission_id UUID,
   p_score_ux INTEGER,
@@ -507,7 +520,7 @@ CREATE OR REPLACE FUNCTION public.rpc_submit_test_review(
   p_screenshot_path TEXT,
   p_screenshot_size_bytes INTEGER
 )
-RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+RETURNS TEXT[] LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_uid UUID := auth.uid();
   v_sub public.test_submissions%ROWTYPE;
@@ -519,6 +532,7 @@ DECLARE
   v_worked TEXT := trim(COALESCE(p_what_worked, ''));
   v_bugs TEXT := trim(COALESCE(p_bugs_improvements, ''));
   v_path TEXT := trim(COALESCE(p_screenshot_path, ''));
+  v_archived_paths TEXT[] := ARRAY[]::TEXT[];
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Autenticación requerida';
@@ -585,6 +599,28 @@ BEGIN
          updated_at = now()
    WHERE id = p_submission_id;
 
+  -- Política de almacenamiento: conserva como máximo 1 captura aprobada (la más reciente) por tester.
+  -- Las pruebas pendientes, en aclaración o en disputa conservan su evidencia intacta.
+  SELECT COALESCE(array_agg(screenshot_path), ARRAY[]::TEXT[])
+    INTO v_archived_paths
+    FROM public.test_submissions
+   WHERE tester_id = v_uid
+     AND id <> p_submission_id
+     AND status = 'approved'
+     AND screenshot_path IS NOT NULL;
+
+  IF array_length(v_archived_paths, 1) > 0 THEN
+    UPDATE public.test_submissions
+       SET screenshot_path = NULL,
+           screenshot_archived = TRUE,
+           screenshot_deleted_at = now(),
+           updated_at = now()
+     WHERE tester_id = v_uid
+       AND id <> p_submission_id
+       AND status = 'approved'
+       AND screenshot_path = ANY(v_archived_paths);
+  END IF;
+
   SELECT name, creator_id INTO v_app_name, v_creator_id
   FROM public.apps
   WHERE id = v_sub.app_id;
@@ -599,6 +635,8 @@ BEGIN
       '/my-apps'
     );
   END IF;
+
+  RETURN v_archived_paths;
 END;
 $$;
 

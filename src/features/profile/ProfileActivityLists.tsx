@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import {Star} from 'lucide-react';
+import React, {useMemo, useState} from 'react';
+import {Camera, Star} from 'lucide-react';
 import type {AppCampaign, CreditLedgerEntry, TestSubmission} from '../../types';
 import {CATEGORY_EMOJI} from '../../utils/categories';
 import {formatRelativeDate} from '../../utils/timers';
@@ -28,6 +28,19 @@ export const ProfileActivityLists: React.FC<ProfileActivityListsProps> = ({
   const {containerRef, setItemRef, indicator} = useSlidingIndicator<HTMLDivElement>(tab, {
     deps: [lang, publishedApps.length, approvedReviews.length, ledgerEntries.length, isOwnProfile],
   });
+
+  const appsById = useMemo(() => new Map(store.apps.map((a) => [a.id, a])), [store.apps]);
+  const recentReviews = useMemo(
+    () =>
+      [...approvedReviews]
+        .sort((a, b) => {
+          const timeA = new Date(a.resolvedAt ?? a.submittedAt ?? a.createdAt).getTime();
+          const timeB = new Date(b.resolvedAt ?? b.submittedAt ?? b.createdAt).getTime();
+          return timeB - timeA;
+        })
+        .slice(0, 10),
+    [approvedReviews]
+  );
 
   return (
     <section className="space-y-4">
@@ -155,38 +168,74 @@ export const ProfileActivityLists: React.FC<ProfileActivityListsProps> = ({
 
         {tab === 'reviews' && (
           <div className="bento-surface rounded-2xl overflow-hidden">
-            {approvedReviews.length === 0 ? (
+            {recentReviews.length === 0 ? (
               <div className="p-6 text-xs text-[var(--text-secondary)]">
                 {tr('Todavía no tiene reseñas aprobadas.', 'No approved reviews yet.')}
               </div>
             ) : (
-              <div className="divide-y divide-[var(--border-hairline)]">
-                {approvedReviews.map((sub) => {
-                  const app = store.apps.find((a) => a.id === sub.appId);
-                  return (
-                    <div key={sub.id} className="p-4 sm:px-5 space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => app && navigate(`/app/${app.slug}`)}
-                          className="font-display font-bold tracking-tight text-[var(--text-primary)] hover:underline cursor-pointer text-left"
-                        >
-                          {app?.name ?? 'App'}
-                        </button>
-                        <span className="font-mono tabular-nums text-[var(--text-secondary)] inline-flex items-center gap-1 shrink-0">
-                          <Star className="w-3 h-3 text-[var(--accent-primary)]" />
-                          {sub.overallScore?.toFixed(2)} · {sub.helpfulVoterIds.length}{' '}
-                          {tr('útil', 'helpful')} ·{' '}
-                          {formatRelativeDate(sub.resolvedAt ?? sub.createdAt)}
-                        </span>
+              <>
+                <div className="divide-y divide-[var(--border-hairline)]">
+                  {recentReviews.map((sub, idx) => {
+                    const app = appsById.get(sub.appId);
+                    const latestScreenshot = idx === 0 ? sub.screenshotDataUrl : null;
+                    return (
+                      <div key={sub.id} className="p-4 sm:px-5 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => app && navigate(`/app/${app.slug}`)}
+                            className="font-display font-bold tracking-tight text-[var(--text-primary)] hover:underline cursor-pointer text-left"
+                          >
+                            {app?.name ?? 'App'}
+                          </button>
+                          <span className="font-mono tabular-nums text-[var(--text-secondary)] inline-flex items-center gap-1 shrink-0">
+                            <Star className="w-3 h-3 text-[var(--accent-primary)]" />
+                            {sub.overallScore?.toFixed(2)} · {sub.helpfulVoterIds.length}{' '}
+                            {tr('útil', 'helpful')} ·{' '}
+                            {formatRelativeDate(sub.resolvedAt ?? sub.createdAt)}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+                          {sub.firstImpression}
+                        </p>
+                        {latestScreenshot && (
+                          <button
+                            type="button"
+                            onClick={() => app && navigate(`/app/${app.slug}`)}
+                            className="group block w-full max-w-sm rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] overflow-hidden text-left hover:border-[var(--accent-primary)]/45 transition-colors cursor-pointer"
+                          >
+                            <div className="px-3 py-1.5 border-b border-[var(--border-hairline)]/80 bg-[var(--bg-surface)] flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                              <Camera className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+                              <span>{tr('Captura más reciente', 'Latest screenshot')}</span>
+                            </div>
+                            <div className="h-36 w-full bg-[var(--bg-subtle)]/40 overflow-hidden">
+                              <img
+                                src={latestScreenshot}
+                                alt={tr(
+                                  `Captura reciente en ${app?.name ?? 'App'}`,
+                                  `Latest screenshot on ${app?.name ?? 'App'}`
+                                )}
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                              />
+                            </div>
+                          </button>
+                        )}
                       </div>
-                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                        {sub.firstImpression}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+                {approvedReviews.length > 10 && (
+                  <div className="px-4 sm:px-5 py-2.5 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 text-[11px] text-[var(--text-muted)]">
+                    {tr(
+                      `Mostrando las 10 reseñas más recientes de ${approvedReviews.length} (1 con captura y 9 de texto).`,
+                      `Showing the 10 most recent reviews out of ${approvedReviews.length} (1 with screenshot and 9 text-only).`
+                    )}
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}

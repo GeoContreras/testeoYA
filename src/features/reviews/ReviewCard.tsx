@@ -202,10 +202,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({submission, creatorId}) =
           <div className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
             <Archive className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
             <span>
-              {tr(
-                'Captura verificada y archivada (>30 días)',
-                'Verified screenshot archived (>30 days)'
-              )}
+              {tr('Captura verificada y archivada', 'Verified screenshot archived')}
             </span>
           </div>
         )}

@@ -679,6 +679,19 @@ export async function fetchSupabaseWorkspaceData(
   };
 }
 
+function webpDataUrlToBlob(dataUrl: string): Blob {
+  const match = /^data:image\/webp;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl.trim());
+  if (!match) {
+    throw new Error('Formato de captura inválido. Solo se permite WebP.');
+  }
+  const binary = atob(match[1]);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], {type: 'image/webp'});
+}
+
 export async function uploadTestScreenshotToSupabase(
   userId: string,
   submissionId: string,
@@ -689,8 +702,7 @@ export async function uploadTestScreenshotToSupabase(
     throw new Error('Almacenamiento no disponible.');
   }
 
-  const res = await fetch(dataUrl);
-  const blob = await res.blob();
+  const blob = webpDataUrlToBlob(dataUrl);
   if (blob.size <= 0 || blob.size > 105_000) {
     throw new Error('La captura WebP debe pesar menos de 105 KB.');
   }

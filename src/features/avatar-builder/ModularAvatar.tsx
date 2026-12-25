@@ -1,7 +1,7 @@
 import React from 'react';
 import type {AvatarConfig} from '../../types';
 import {getBgOption, normalizeAvatarConfig} from './avatarCatalog';
-import {CyberCritterBadgeSvg, CyberCritterHeadSvg} from './CyberCritterSvg';
+import {IndiePortraitSvg, PortraitBadgeSvg} from './IndiePortraitSvg';
 
 interface ModularAvatarProps {
   config?: Partial<AvatarConfig> | null;
@@ -17,7 +17,7 @@ export const ModularAvatar: React.FC<ModularAvatarProps> = ({
   const normalized = normalizeAvatarConfig(config);
   const bgOption = getBgOption(normalized.background);
 
-  const hasGoldCrown = normalized.hair === 'crown-gold';
+  const hasGoldCrown = normalized.hat === 'crown-gold';
   const hasTechVisor = normalized.glasses === 'visor-tech';
   const badgeKey = normalized.accessory;
   const badgePx = size >= 120 ? 34 : size >= 72 ? 24 : size >= 52 ? 20 : 16;
@@ -48,7 +48,7 @@ export const ModularAvatar: React.FC<ModularAvatarProps> = ({
               : undefined,
         }}
       >
-        <CyberCritterHeadSvg config={normalized} />
+        <IndiePortraitSvg config={normalized} />
       </div>
 
       {size >= 34 && badgeKey !== 'none' && (
@@ -57,7 +57,7 @@ export const ModularAvatar: React.FC<ModularAvatarProps> = ({
           style={{width: badgePx, height: badgePx}}
           aria-hidden="true"
         >
-          <CyberCritterBadgeSvg badge={badgeKey} />
+          <PortraitBadgeSvg badge={badgeKey} />
         </span>
       )}
     </div>

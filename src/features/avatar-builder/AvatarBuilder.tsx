@@ -7,20 +7,25 @@ import {
   AVATAR_ACCENT_COLORS,
   AVATAR_BACKGROUNDS,
   AVATAR_BADGES,
-  AVATAR_CHASSIS_MATERIALS,
+  AVATAR_EARRINGS,
   AVATAR_EXPRESSIONS,
+  AVATAR_FACIAL_HAIR,
   AVATAR_GLASSES,
-  AVATAR_HEADWEAR,
-  AVATAR_LED_COLORS,
+  AVATAR_HAIR_COLORS,
+  AVATAR_HAIR_STYLES,
+  AVATAR_HATS,
+  AVATAR_MOUTHS,
+  AVATAR_OUTFITS,
   AVATAR_PRESETS,
+  AVATAR_SKIN_TONES,
   AVATAR_TRIM_COLORS,
   generateRandomAvatarConfig,
   normalizeAvatarConfig,
 } from './avatarCatalog';
-import {CyberCritterBadgeSvg} from './CyberCritterSvg';
+import {PortraitBadgeSvg} from './IndiePortraitSvg';
 import {ModularAvatar} from './ModularAvatar';
 
-type BuilderTab = 'expression' | 'head' | 'badges' | 'materials';
+type BuilderTab = 'face' | 'expression' | 'accessories' | 'style';
 
 interface AvatarBuilderProps {
   value: AvatarConfig;
@@ -34,7 +39,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
   unlockedItems = [],
 }) => {
   const {lang, tr} = useApp();
-  const [tab, setTab] = useState<BuilderTab>('expression');
+  const [tab, setTab] = useState<BuilderTab>('face');
   const current = normalizeAvatarConfig(value);
   const gender: AvatarGender = current.gender;
 
@@ -48,15 +53,36 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
     onChange({...current, ...patch});
   };
 
+  const handleGenderChange = (nextGender: AvatarGender) => {
+    if (nextGender === gender) return;
+    const isFemale = nextGender === 'female';
+    const currentHairMeta = AVATAR_HAIR_STYLES.find((h) => h.value === current.hair);
+    const shouldSwapHair =
+      currentHairMeta && currentHairMeta.group !== 'unisex' && currentHairMeta.group !== nextGender;
+
+    update({
+      gender: nextGender,
+      hair: shouldSwapHair ? (isFemale ? 'bob' : 'quiff') : current.hair,
+      facialHair: isFemale ? 'none' : current.facialHair,
+      earrings: isFemale ? (current.earrings === 'none' ? 'stud' : current.earrings) : 'none',
+    });
+  };
+
   const isUnlocked = (rewardId?: 'crown-gold' | 'visor-tech') =>
     !rewardId || unlockedItems.includes(rewardId);
 
   const tabs: {id: BuilderTab; label: string}[] = [
-    {id: 'expression', label: tr('Expresión OLED', 'OLED Face')},
-    {id: 'head', label: tr('Cabeza y visor', 'Head & Visor')},
-    {id: 'badges', label: tr('Insignias', 'Badges')},
-    {id: 'materials', label: tr('Materiales', 'Materials')},
+    {id: 'face', label: tr('Rostro y pelo', 'Face & Hair')},
+    {id: 'expression', label: tr('Expresión', 'Expression')},
+    {id: 'accessories', label: tr('Accesorios', 'Accessories')},
+    {id: 'style', label: tr('Ropa y fondo', 'Outfit & Studio')},
   ];
+
+  const sortedHairs = [...AVATAR_HAIR_STYLES].sort((a, b) => {
+    const aMatch = a.group === gender || a.group === 'unisex' ? 0 : 1;
+    const bMatch = b.group === gender || b.group === 'unisex' ? 0 : 1;
+    return aMatch - bMatch;
+  });
 
   return (
     <div className="bento-surface p-5 sm:p-6 rounded-2xl">
@@ -81,12 +107,12 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
         <div className="flex-1 min-w-0 space-y-2.5">
           <div>
             <h3 className="font-display text-sm font-bold tracking-tight text-[var(--text-primary)]">
-              {tr('Tu Cyber-Critter de TesteoYA', 'Your TesteoYA Cyber-Critter')}
+              {tr('Tu Retrato Indie en TesteoYA', 'Your TesteoYA Indie Portrait')}
             </h3>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
               {tr(
-                'Combina expresiones OLED, accesorios de cabeza, insignias y acabados.',
-                'Mix OLED expressions, headwear, badges, and studio finishes.'
+                'Combina peinados, expresiones, gafas, sombreros, ropa e insignias para hombre y mujer.',
+                'Mix hairstyles, expressions, glasses, headwear, outfits, and badges for any style.'
               )}
             </p>
           </div>
@@ -96,7 +122,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
               ref={genderNav.containerRef}
               className="relative inline-flex rounded-xl bg-[var(--bg-subtle)] p-1"
               role="tablist"
-              aria-label={tr('Estilo de ojos', 'Eye style')}
+              aria-label={tr('Estilo base', 'Base style')}
             >
               <span
                 aria-hidden="true"
@@ -117,28 +143,28 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={gender === 'male'}
-                onClick={() => update({gender: 'male'})}
+                onClick={() => handleGenderChange('male')}
                 className={`relative z-10 px-3 py-1 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   gender === 'male'
                     ? 'text-[var(--accent-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {tr('Clásico', 'Classic')}
+                {tr('Hombre', 'Male')}
               </button>
               <button
                 ref={genderNav.setItemRef('female')}
                 type="button"
                 role="tab"
                 aria-selected={gender === 'female'}
-                onClick={() => update({gender: 'female'})}
+                onClick={() => handleGenderChange('female')}
                 className={`relative z-10 px-3 py-1 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   gender === 'female'
                     ? 'text-[var(--accent-primary)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {tr('Expresivo', 'Expressive')}
+                {tr('Mujer', 'Female')}
               </button>
             </div>
 
@@ -154,7 +180,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
         </div>
       </div>
 
-      {/* Starter presets strip */}
+      {/* Starter presets strip (Male & Female) */}
       <div className="mt-3.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
         <span className="text-[11px] font-medium text-[var(--text-muted)] shrink-0">
           {tr('Presets:', 'Presets:')}
@@ -213,46 +239,20 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
 
       {/* Tab panels */}
       <div className="mt-4">
-        {tab === 'expression' && (
+        {tab === 'face' && (
           <div className="space-y-4 animate-tab-enter">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                {tr('Biblioteca de expresiones OLED', 'OLED expression library')}
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {AVATAR_EXPRESSIONS.map((expr) => {
-                  const isSelected = current.eyes === expr.value;
-                  return (
-                    <button
-                      key={expr.value}
-                      type="button"
-                      onClick={() => update({eyes: expr.value})}
-                      className={`px-3 py-2 text-xs rounded-lg border flex items-center justify-between gap-2 transition-all active:scale-[0.98] cursor-pointer ${
-                        isSelected
-                          ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold'
-                          : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/50'
-                      }`}
-                    >
-                      <span className="truncate">{pickLabel(expr)}</span>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-brand)] shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-[var(--border-hairline)]">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                {tr('Color del brillo OLED y orejas', 'OLED glow & ear LED color')}
+                {tr('Tono de piel', 'Skin tone')}
               </p>
               <div className="flex flex-wrap gap-2">
-                {AVATAR_LED_COLORS.map((led) => {
-                  const isSelected = current.hairColor === led.value;
+                {AVATAR_SKIN_TONES.map((tone) => {
+                  const isSelected = current.base === tone.value;
                   return (
                     <button
-                      key={led.value}
+                      key={tone.value}
                       type="button"
-                      onClick={() => update({hairColor: led.value})}
+                      onClick={() => update({base: tone.value})}
                       className={`h-9 pl-2 pr-3 text-xs rounded-lg border inline-flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer ${
                         isSelected
                           ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold'
@@ -261,9 +261,69 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
                     >
                       <span
                         className="w-4 h-4 rounded-full border border-black/15 dark:border-white/25 shrink-0"
-                        style={{backgroundColor: led.hex}}
+                        style={{backgroundColor: tone.hex}}
                       />
-                      <span>{pickLabel(led)}</span>
+                      <span>{pickLabel(tone)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--border-hairline)]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                {tr('Peinados (combinables)', 'Hairstyles (mix & match)')}
+              </p>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {sortedHairs.map((item) => {
+                  const isSelected = current.hair === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => update({hair: item.value})}
+                      className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold'
+                          : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/50'
+                      }`}
+                    >
+                      <ModularAvatar
+                        config={{...current, hair: item.value, hat: 'none', accessory: 'none'}}
+                        size={44}
+                      />
+                      <span className="text-[11px] leading-tight text-center truncate w-full">
+                        {pickLabel(item)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--border-hairline)]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                {tr('Color de cabello', 'Hair color')}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {AVATAR_HAIR_COLORS.map((col) => {
+                  const isSelected = current.hairColor === col.value;
+                  return (
+                    <button
+                      key={col.value}
+                      type="button"
+                      onClick={() => update({hairColor: col.value})}
+                      className={`h-9 pl-2 pr-3 text-xs rounded-lg border inline-flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold'
+                          : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span
+                        className="w-4 h-4 rounded-full border border-black/15 dark:border-white/25 shrink-0"
+                        style={{backgroundColor: col.hex}}
+                      />
+                      <span>{pickLabel(col)}</span>
                     </button>
                   );
                 })}
@@ -272,23 +332,115 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
           </div>
         )}
 
-        {tab === 'head' && (
+        {tab === 'expression' && (
           <div className="space-y-4 animate-tab-enter">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                {tr('Accesorios de cabeza', 'Headwear')}
+                {tr('Expresión de ojos', 'Eye expression')}
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {AVATAR_HEADWEAR.map((item) => {
+              <div className="grid grid-cols-4 gap-2">
+                {AVATAR_EXPRESSIONS.map((expr) => {
+                  const isSelected = current.eyes === expr.value;
+                  return (
+                    <button
+                      key={expr.value}
+                      type="button"
+                      onClick={() => update({eyes: expr.value})}
+                      className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold'
+                          : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/50'
+                      }`}
+                    >
+                      <ModularAvatar
+                        config={{...current, eyes: expr.value, glasses: 'none', accessory: 'none'}}
+                        size={42}
+                      />
+                      <span className="text-[11px] leading-tight text-center truncate w-full">
+                        {pickLabel(expr)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--border-hairline)]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                {tr('Boca y gesto', 'Mouth')}
+              </p>
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {AVATAR_MOUTHS.map((m) => {
+                  const isSelected = current.mouth === m.value;
+                  return (
+                    <button
+                      key={m.value}
+                      type="button"
+                      onClick={() => update({mouth: m.value})}
+                      className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold'
+                          : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/50'
+                      }`}
+                    >
+                      <ModularAvatar
+                        config={{...current, mouth: m.value, accessory: 'none'}}
+                        size={38}
+                      />
+                      <span className="text-[11px] leading-tight text-center truncate w-full">
+                        {pickLabel(m)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--border-hairline)]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                {tr('Barba y bigote', 'Facial hair')}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {AVATAR_FACIAL_HAIR.map((fh) => {
+                  const isSelected = current.facialHair === fh.value;
+                  return (
+                    <button
+                      key={fh.value}
+                      type="button"
+                      onClick={() => update({facialHair: fh.value})}
+                      className={`h-9 px-3 text-xs rounded-lg border inline-flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold'
+                          : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span>{pickLabel(fh)}</span>
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-brand)] shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === 'accessories' && (
+          <div className="space-y-4 animate-tab-enter">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                {tr('Sombreros y cabeza', 'Headwear')}
+              </p>
+              <div className="grid grid-cols-4 gap-2">
+                {AVATAR_HATS.map((item) => {
                   const unlocked = isUnlocked(item.rewardId);
-                  const isSelected = current.hair === item.value;
+                  const isSelected = current.hat === item.value;
                   return (
                     <button
                       key={item.value}
                       type="button"
                       disabled={!unlocked}
-                      onClick={() => unlocked && update({hair: item.value})}
-                      className={`px-3 py-2.5 text-xs rounded-lg border flex items-center justify-between gap-2 transition-all ${
+                      onClick={() => unlocked && update({hat: item.value})}
+                      className={`relative p-2 rounded-xl border flex flex-col items-center gap-1.5 transition-all ${
                         !unlocked
                           ? 'border-[var(--border-hairline)] opacity-55 cursor-not-allowed text-[var(--text-muted)]'
                           : isSelected
@@ -296,11 +448,15 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
                             : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/50 cursor-pointer active:scale-[0.98]'
                       }`}
                     >
-                      <span className="truncate">{pickLabel(item)}</span>
-                      {!unlocked ? (
-                        <Lock className="w-3.5 h-3.5 text-[var(--status-warn)] shrink-0" />
-                      ) : (
-                        isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-brand)] shrink-0" />
+                      <ModularAvatar
+                        config={{...current, hat: item.value, accessory: 'none'}}
+                        size={42}
+                      />
+                      <span className="text-[11px] leading-tight text-center truncate w-full">
+                        {pickLabel(item)}
+                      </span>
+                      {!unlocked && (
+                        <Lock className="w-3.5 h-3.5 text-[var(--status-warn)] absolute top-1.5 right-1.5" />
                       )}
                     </button>
                   );
@@ -312,7 +468,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
                 {tr('Gafas y visor', 'Glasses & visor')}
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {AVATAR_GLASSES.map((item) => {
                   const unlocked = isUnlocked(item.rewardId);
                   const isSelected = current.glasses === item.value;
@@ -322,7 +478,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
                       type="button"
                       disabled={!unlocked}
                       onClick={() => unlocked && update({glasses: item.value})}
-                      className={`px-3 py-2.5 text-xs rounded-lg border flex items-center justify-between gap-2 transition-all ${
+                      className={`relative p-2 rounded-xl border flex flex-col items-center gap-1.5 transition-all ${
                         !unlocked
                           ? 'border-[var(--border-hairline)] opacity-55 cursor-not-allowed text-[var(--text-muted)]'
                           : isSelected
@@ -330,7 +486,86 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
                             : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/50 cursor-pointer active:scale-[0.98]'
                       }`}
                     >
-                      <span className="truncate">{pickLabel(item)}</span>
+                      <ModularAvatar
+                        config={{...current, glasses: item.value, accessory: 'none'}}
+                        size={38}
+                      />
+                      <span className="text-[11px] leading-tight text-center truncate w-full">
+                        {pickLabel(item)}
+                      </span>
+                      {!unlocked && (
+                        <Lock className="w-3 h-3 text-[var(--status-warn)] absolute top-1.5 right-1.5" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)] mt-2">
+                {tr(
+                  'Corona Oro y Visor Tech se desbloquean al abrir el Cofre Oro semanal (10 pruebas aprobadas).',
+                  'Gold Crown and Tech Visor unlock from the weekly Gold Chest (10 approved tests).'
+                )}
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--border-hairline)]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                {tr('Aretes / Detalles', 'Earrings')}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {AVATAR_EARRINGS.map((ear) => {
+                  const isSelected = current.earrings === ear.value;
+                  return (
+                    <button
+                      key={ear.value}
+                      type="button"
+                      onClick={() => update({earrings: ear.value})}
+                      className={`h-9 px-3 text-xs rounded-lg border inline-flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
+                        isSelected
+                          ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold'
+                          : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span>{pickLabel(ear)}</span>
+                      {isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-brand)] shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-[var(--border-hairline)]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                {tr('Insignia flotante en la esquina', 'Corner floating badge')}
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {AVATAR_BADGES.map((badge) => {
+                  const unlocked = isUnlocked(badge.rewardId);
+                  const isSelected = current.accessory === badge.value;
+                  return (
+                    <button
+                      key={badge.value}
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => unlocked && update({accessory: badge.value})}
+                      className={`px-2.5 py-2 text-xs rounded-lg border flex items-center justify-between gap-2 transition-all ${
+                        !unlocked
+                          ? 'border-[var(--border-hairline)] opacity-55 cursor-not-allowed text-[var(--text-muted)]'
+                          : isSelected
+                            ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold cursor-pointer active:scale-[0.98]'
+                            : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/50 cursor-pointer active:scale-[0.98]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        {badge.value !== 'none' ? (
+                          <span className="w-6 h-6 rounded-full overflow-hidden border border-[var(--border-hairline)] shrink-0">
+                            <PortraitBadgeSvg badge={badge.value} />
+                          </span>
+                        ) : (
+                          <span className="w-6 h-6 rounded-full border border-dashed border-[var(--border-hairline)] shrink-0" />
+                        )}
+                        <span className="truncate">{pickLabel(badge)}</span>
+                      </span>
                       {!unlocked ? (
                         <Lock className="w-3.5 h-3.5 text-[var(--status-warn)] shrink-0" />
                       ) : (
@@ -340,86 +575,37 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
                   );
                 })}
               </div>
-              <p className="text-[11px] text-[var(--text-muted)] mt-2.5">
-                {tr(
-                  'Corona Oro y Visor Tech se desbloquean al abrir el Cofre Oro semanal (10 pruebas aprobadas).',
-                  'Gold Crown and Tech Visor unlock from the weekly Gold Chest (10 approved tests).'
-                )}
-              </p>
             </div>
           </div>
         )}
 
-        {tab === 'badges' && (
-          <div className="space-y-3 animate-tab-enter">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              {tr('Insignia flotante en la esquina del avatar', 'Corner floating avatar badge')}
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {AVATAR_BADGES.map((badge) => {
-                const unlocked = isUnlocked(badge.rewardId);
-                const isSelected = current.accessory === badge.value;
-                return (
-                  <button
-                    key={badge.value}
-                    type="button"
-                    disabled={!unlocked}
-                    onClick={() => unlocked && update({accessory: badge.value})}
-                    className={`px-2.5 py-2 text-xs rounded-lg border flex items-center justify-between gap-2 transition-all ${
-                      !unlocked
-                        ? 'border-[var(--border-hairline)] opacity-55 cursor-not-allowed text-[var(--text-muted)]'
-                        : isSelected
-                          ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold cursor-pointer active:scale-[0.98]'
-                          : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/50 cursor-pointer active:scale-[0.98]'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2 min-w-0">
-                      {badge.value !== 'none' ? (
-                        <span className="w-6 h-6 rounded-full overflow-hidden border border-[var(--border-hairline)] shrink-0">
-                          <CyberCritterBadgeSvg badge={badge.value} />
-                        </span>
-                      ) : (
-                        <span className="w-6 h-6 rounded-full border border-dashed border-[var(--border-hairline)] shrink-0" />
-                      )}
-                      <span className="truncate">{pickLabel(badge)}</span>
-                    </span>
-                    {!unlocked ? (
-                      <Lock className="w-3.5 h-3.5 text-[var(--status-warn)] shrink-0" />
-                    ) : (
-                      isSelected && <Check className="w-3.5 h-3.5 text-[var(--accent-brand)] shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {tab === 'materials' && (
+        {tab === 'style' && (
           <div className="space-y-4 animate-tab-enter">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                {tr('Material del casco', 'Helmet finish')}
+                {tr('Prenda / Outfit', 'Outfit')}
               </p>
-              <div className="flex flex-wrap gap-2">
-                {AVATAR_CHASSIS_MATERIALS.map((mat) => {
-                  const isSelected = current.base === mat.value;
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {AVATAR_OUTFITS.map((item) => {
+                  const isSelected = current.outfit === item.value;
                   return (
                     <button
-                      key={mat.value}
+                      key={item.value}
                       type="button"
-                      onClick={() => update({base: mat.value})}
-                      className={`h-9 pl-2 pr-3 text-xs rounded-lg border inline-flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer ${
+                      onClick={() => update({outfit: item.value})}
+                      className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
                         isSelected
                           ? 'border-[var(--accent-brand)] bg-[var(--accent-tint)]/70 text-[var(--text-primary)] font-semibold'
-                          : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]/50'
                       }`}
                     >
-                      <span
-                        className="w-4 h-4 rounded-full border border-black/15 dark:border-white/25 shrink-0"
-                        style={{backgroundColor: mat.hex}}
+                      <ModularAvatar
+                        config={{...current, outfit: item.value, accessory: 'none'}}
+                        size={38}
                       />
-                      <span>{pickLabel(mat)}</span>
+                      <span className="text-[11px] leading-tight text-center truncate w-full">
+                        {pickLabel(item)}
+                      </span>
                     </button>
                   );
                 })}
@@ -428,7 +614,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
 
             <div className="pt-3 border-t border-[var(--border-hairline)]">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                {tr('Color de gorra / gorro / moñitos', 'Headwear accent color')}
+                {tr('Color de ropa', 'Outfit color')}
               </p>
               <div className="flex flex-wrap gap-2">
                 {AVATAR_ACCENT_COLORS.map((col) => {
@@ -457,7 +643,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
 
             <div className="pt-3 border-t border-[var(--border-hairline)]">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                {tr('Detalle secundario (correa / lazo / etiqueta)', 'Secondary trim color')}
+                {tr('Color de gorros, gafas y detalles', 'Accessories & trim color')}
               </p>
               <div className="flex flex-wrap gap-2">
                 {AVATAR_TRIM_COLORS.map((trim) => {
@@ -486,7 +672,7 @@ export const AvatarBuilder: React.FC<AvatarBuilderProps> = ({
 
             <div className="pt-3 border-t border-[var(--border-hairline)]">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                {tr('Fondo de estudio', 'Studio backdrop')}
+                {tr('Fondo editorial', 'Editorial backdrop')}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {AVATAR_BACKGROUNDS.map((bg) => {

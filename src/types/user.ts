@@ -4,11 +4,17 @@ export type SystemRole = 'member' | 'admin';
 export type AvatarGender = 'male' | 'female';
 
 export type AvatarBackground =
-  | 'teal-mist'
+  | 'sky'
+  | 'mint'
+  | 'amber'
+  | 'lavender'
+  | 'coral'
   | 'slate'
+  | 'midnight'
+  | 'sage'
+  | 'teal-mist'
   | 'cyber-dusk'
   | 'terracotta'
-  | 'sage'
   | 'obsidian'
   | 'grid-light'
   | 'warm-sand'
@@ -17,44 +23,85 @@ export type AvatarBackground =
   | 'linen'
   | 'sunset-retro';
 
-export type AvatarChassis =
-  | 'ceramic-white'
-  | 'titanium'
-  | 'cyber-steel'
-  | 'obsidian-matte'
-  | 'champagne'
-  | 'rose-quartz';
+export type AvatarSkinTone =
+  | 'porcelain'
+  | 'peach'
+  | 'warm-beige'
+  | 'caramel'
+  | 'bronze'
+  | 'espresso';
 
-export type AvatarLedColor = 'mint' | 'emerald' | 'orange' | 'coral' | 'amber' | 'violet';
+export type AvatarChassis = AvatarSkinTone | string;
 
-export type AvatarAccentColor =
-  | 'teal'
-  | 'orange'
-  | 'coral'
-  | 'steel'
-  | 'cobalt'
-  | 'emerald'
-  | 'violet'
-  | 'obsidian';
+export type AvatarHairColor =
+  | 'obsidian'
+  | 'espresso'
+  | 'chestnut'
+  | 'copper'
+  | 'blonde'
+  | 'silver'
+  | 'indigo'
+  | 'rose';
 
-export type AvatarTrimColor = 'orange' | 'coral' | 'teal' | 'amber' | 'mint' | 'silver';
+export type AvatarLedColor = AvatarHairColor | string;
 
-export type AvatarHeadwear = 'none' | 'cap' | 'beanie' | 'headphones' | 'bun' | 'crown-gold';
+export type AvatarHairStyle =
+  | 'quiff'
+  | 'short'
+  | 'fade'
+  | 'messy'
+  | 'curly'
+  | 'bald'
+  | 'bob'
+  | 'long-wave'
+  | 'ponytail'
+  | 'bun'
+  | 'twintails'
+  | 'pixie';
+
+export type AvatarHeadwear = AvatarHairStyle | string;
+
+export type AvatarHat =
+  | 'none'
+  | 'cap'
+  | 'beanie'
+  | 'headphones'
+  | 'headband'
+  | 'beret'
+  | 'bucket'
+  | 'crown-gold';
 
 export type AvatarExpression =
-  | 'calm'
-  | 'happy'
-  | 'determined'
-  | 'curious'
-  | 'bug'
-  | 'glitch'
-  | 'focused'
-  | 'minimal'
-  | 'surprised'
+  | 'normal'
+  | 'smile'
   | 'wink'
-  | 'epic';
+  | 'focused'
+  | 'curious'
+  | 'cool'
+  | 'surprised'
+  | 'star';
 
-export type AvatarGlasses = 'none' | 'round' | 'sunglasses' | 'visor-tech';
+export type AvatarMouth = 'smile' | 'grin' | 'calm' | 'smirk' | 'open' | 'cat';
+
+export type AvatarFacialHair = 'none' | 'stubble' | 'goatee' | 'full-beard' | 'mustache';
+
+export type AvatarGlasses = 'none' | 'round' | 'square' | 'cat-eye' | 'sunglasses' | 'visor-tech';
+
+export type AvatarOutfit = 'tshirt' | 'hoodie' | 'collar' | 'sweater' | 'jacket' | 'blouse';
+
+export type AvatarEarrings = 'none' | 'stud' | 'hoop';
+
+export type AvatarAccentColor =
+  | 'cobalt'
+  | 'teal'
+  | 'emerald'
+  | 'orange'
+  | 'coral'
+  | 'violet'
+  | 'slate'
+  | 'obsidian';
+
+export type AvatarTrimColor = 'orange' | 'coral' | 'teal' | 'amber' | 'mint' | 'violet';
 
 export type AvatarAccessory =
   | 'none'
@@ -69,12 +116,17 @@ export type AvatarAccessory =
 
 export interface AvatarConfig {
   gender?: AvatarGender;
-  background: AvatarBackground;
-  base: AvatarChassis | string;
-  hair: AvatarHeadwear | string;
-  hairColor?: AvatarLedColor | string;
+  background: AvatarBackground | string;
+  base: AvatarSkinTone | string;
+  hair: AvatarHairStyle | string;
+  hairColor?: AvatarHairColor | string;
   eyes: AvatarExpression | string;
+  mouth?: AvatarMouth | string;
+  facialHair?: AvatarFacialHair | string;
   glasses: AvatarGlasses | string;
+  hat?: AvatarHat | string;
+  outfit?: AvatarOutfit | string;
+  earrings?: AvatarEarrings | string;
   topColor?: AvatarAccentColor | string;
   trimColor?: AvatarTrimColor | string;
   accessory: AvatarAccessory | string;

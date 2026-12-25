@@ -6,20 +6,12 @@ import {Reveal} from '../../components/ui/Reveal';
 import {ModularAvatar} from '../avatar-builder/ModularAvatar';
 import {AVATAR_PRESETS} from '../avatar-builder/avatarCatalog';
 
-const HERO_CRITTERS = [
+const HERO_AVATARS = [
   AVATAR_PRESETS[0].config,
   AVATAR_PRESETS[1].config,
   AVATAR_PRESETS[2].config,
   AVATAR_PRESETS[3].config,
-  {
-    ...AVATAR_PRESETS[0].config,
-    background: 'terracotta' as const,
-    hair: 'none' as const,
-    hairColor: 'amber' as const,
-    eyes: 'happy' as const,
-    base: 'champagne' as const,
-    accessory: 'none' as const,
-  },
+  AVATAR_PRESETS[5].config,
 ];
 
 export const LandingHero: React.FC = () => {
@@ -136,7 +128,7 @@ export const LandingHero: React.FC = () => {
           <Reveal immediate delay={120}>
             <div className="pt-2 flex items-center justify-center gap-3 text-xs text-[var(--text-secondary)]">
               <div className="flex -space-x-2" aria-hidden="true">
-                {HERO_CRITTERS.map((cfg, i) => (
+                {HERO_AVATARS.map((cfg, i) => (
                   <div
                     key={i}
                     className="rounded-full overflow-hidden ring-2 ring-[var(--bg-canvas)]"
